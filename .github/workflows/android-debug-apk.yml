@@ -21,6 +21,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # v3 defaults to "tools platform-tools"; Google removed the
+          # legacy "tools" package, which makes sdkmanager fail.
+          packages: platform-tools
 
       - name: Install the platform this project compiles against
         run: sdkmanager "platforms;android-37" "build-tools;37.0.0" || sdkmanager "platforms;android-37"
