@@ -1,0 +1,91 @@
+<resources>
+    <string name="app_name">Court List Alert</string>
+    <string name="hero_kicker">QUEENSLAND DAILY LAW LISTS</string>
+    <string name="hero_title">Daily Court Monitor</string>
+    <string name="hero_subtitle">Track public Queensland court lists by full name and location at 6:00 AM.</string>
+    <string name="hero_banner_cd">Dark steel jail bars over modern neon graffiti wall</string>
+
+    <string name="section_target_title">Monitoring Target</string>
+    <string name="section_target_desc">Both full name and court location are required to filter daily lists.</string>
+    <string name="label_full_name">Full Name *</string>
+    <string name="placeholder_full_name">e.g., Jane Smith</string>
+    <string name="error_full_name_required">Full name is required.</string>
+    <string name="error_full_name_parts">Please enter both first and last name (e.g., Jane Smith).</string>
+    <string name="label_court_location">Court Location *</string>
+    <string name="placeholder_court_location">e.g., Brisbane, Southport</string>
+    <string name="error_location_required">Court location is required.</string>
+    <string name="supporting_location">Pick a city/suburb or select \"All Queensland Courts\".</string>
+    <string name="cd_clear_location">Clear court location</string>
+    <string name="cd_person_icon">Full name</string>
+    <string name="cd_location_icon">Court location</string>
+
+    <string name="section_schedule_title">Daily Schedule</string>
+    <string name="label_schedule_toggle">Check daily at 6:00 AM</string>
+    <string name="desc_schedule_active">Scheduled via background sync for 6:00 AM daily.</string>
+    <string name="desc_schedule_inactive">Enable to automatically scan lists every morning at 6:00 AM.</string>
+    <string name="badge_scheduled">6:00 AM ACTIVE</string>
+    <string name="badge_manual">MANUAL ONLY</string>
+
+    <string name="section_alerts_title">Alert Channels</string>
+    <string name="label_notify_in_app">Push &amp; In-App Notification</string>
+    <string name="desc_notify_in_app">Show an instant system alert and log details in-app when matched.</string>
+    <string name="label_notify_sms">SMS Quick-Send Draft</string>
+    <string name="desc_notify_sms">Pre-fills your messaging app with match details (no background SMS permission needed).</string>
+    <string name="label_phone_number">Mobile Number</string>
+    <string name="placeholder_phone_number">e.g., 0412 345 678</string>
+    <string name="error_phone_required">Enter a mobile number to pre-fill SMS drafts.</string>
+    <string name="label_notify_email">Email Alert (SMTP)</string>
+    <string name="desc_notify_email">Automatically sends match excerpts via Gmail SMTP.</string>
+    <string name="label_recipient_email">Recipient Email</string>
+    <string name="label_smtp_email">Sender Gmail Address</string>
+    <string name="label_smtp_password">Gmail App Password</string>
+    <string name="cd_toggle_password">Toggle password visibility</string>
+    <string name="error_email_fields">Enter recipient email, sender Gmail address, and app password.</string>
+
+    <string name="action_save_settings">Save Settings</string>
+    <string name="action_search_now">Search Now</string>
+    <string name="action_scanning">Scanning…</string>
+    <string name="action_send_sms_draft">Compose SMS</string>
+    <string name="action_open_source_list">Open List</string>
+    <string name="action_copy_log">Copy Log</string>
+
+    <string name="section_status_title">Latest Status &amp; Scan Log</string>
+    <string name="status_initial">Enter your full name and court location to begin.</string>
+    <string name="status_scanning_now">Scanning Queensland Courts Daily Law Lists…</string>
+    <string name="status_saved_scheduled">Settings saved. Daily 6:00 AM monitor is active.</string>
+    <string name="status_saved_paused">Settings saved. Daily 6:00 AM schedule is paused.</string>
+    <string name="status_copied">Scan log copied to clipboard.</string>
+    <string name="status_no_sms_app">No SMS messaging app found on this device.</string>
+    <string name="status_no_browser_app">Unable to open link on this device.</string>
+    <string name="section_matches_title">Matched Listings</string>
+    <string name="notification_channel_name">Court List Matches</string>
+    <string name="notification_channel_desc">Alerts when a monitored name appears on a Queensland Daily Law List.</string>
+    <string name="notification_title_match">Court List Match Found</string>
+    <string name="disclaimer_text">Independent utility — not affiliated with Queensland Courts or the Queensland Government. Reads publicly published Daily Law Lists.</string>
+    <string name="permission_banner_title">Enable Notifications</string>
+    <string name="permission_banner_desc">Allow notifications so morning 6:00 AM match alerts appear immediately.</string>
+    <string name="permission_banner_action">Allow</string>
+
+    <string name="sender_configured_badge">Google sender configured via Secrets</string>
+    <string name="sender_override_toggle">Use a different Gmail sender account</string>
+    <string name="sender_guide_title">Need a Google sender account?</string>
+    <string name="sender_guide_steps">1. Create a dedicated Gmail account (e.g., youralerts@gmail.com).\n2. Turn on 2-Step Verification in Google Account Security.\n3. Generate a 16-character App Password for Mail and paste it below (or in AI Studio Secrets).</string>
+    <string name="action_create_google_account">Create Google Account</string>
+    <string name="action_open_app_passwords">Get App Password</string>
+    <string name="action_send_test_email">Send Test Email</string>
+    <string name="action_sending_test_email">Sending…</string>
+    <string name="error_test_email_missing_fields">Enter a recipient email and valid Google sender credentials first.</string>
+    <string name="status_test_email_sent">Test email sent successfully to %1$s.</string>
+    <string name="status_test_email_failed">Test email failed: %1$s</string>
+
+    <string name="section_add_search_title">Add Daily Search</string>
+    <string name="section_add_search_desc">Add one or more people and Queensland court locations to scan automatically at 6:00 AM.</string>
+    <string name="action_add_search">Add to Daily Searches</string>
+    <string name="section_saved_searches_title">Saved Daily Searches</string>
+    <string name="badge_active_searches">%1$d ACTIVE</string>
+    <string name="empty_saved_searches">No searches saved yet. Enter a full name and court location above, then tap \"Add to Daily Searches\".</string>
+    <string name="cd_delete_search">Remove saved search</string>
+    <string name="status_search_added">Added \"%1$s\" (%2$s) to daily searches.</string>
+    <string name="status_search_removed">Removed \"%1$s\" from daily searches.</string>
+    <string name="action_search_all_now">Run All (%1$d)</string>
+</resources>

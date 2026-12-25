@@ -1,0 +1,6 @@
+{
+  "name": "Court List Alert",
+  "description": "Monitors public Queensland Courts Daily Law Lists by full name and court location with scheduled 6:00 AM scans and instant alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
