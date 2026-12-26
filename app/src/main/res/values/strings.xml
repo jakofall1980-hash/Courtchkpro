@@ -29,18 +29,27 @@
     <string name="section_alerts_title">Alert Channels</string>
     <string name="label_notify_in_app">Push &amp; In-App Notification</string>
     <string name="desc_notify_in_app">Show an instant system alert and log details in-app when matched.</string>
-    <string name="label_notify_sms">SMS Quick-Send Draft</string>
-    <string name="desc_notify_sms">Pre-fills your messaging app with match details (no background SMS permission needed).</string>
+    <string name="label_notify_sms">Automatic SMS Alert</string>
+    <string name="desc_notify_sms">Sends a text from this phone to your mobile number when a match is found. Standard SMS charges from your carrier may apply.</string>
+    <string name="desc_sms_permission_needed">SMS permission is needed for automatic texts. Without it, alerts only offer a pre-filled draft you send yourself.</string>
+    <string name="action_allow_sms">Allow SMS</string>
+    <string name="status_sms_permission_granted">SMS permission granted — automatic SMS alerts are on.</string>
+    <string name="status_sms_permission_denied">SMS permission denied — alerts will use a pre-filled draft instead.</string>
     <string name="label_phone_number">Mobile Number</string>
     <string name="placeholder_phone_number">e.g., 0412 345 678</string>
     <string name="error_phone_required">Enter a mobile number to pre-fill SMS drafts.</string>
-    <string name="label_notify_email">Email Alert (SMTP)</string>
-    <string name="desc_notify_email">Automatically sends match excerpts via Gmail SMTP.</string>
-    <string name="label_recipient_email">Recipient Email</string>
-    <string name="label_smtp_email">Sender Gmail Address</string>
-    <string name="label_smtp_password">Gmail App Password</string>
-    <string name="cd_toggle_password">Toggle password visibility</string>
-    <string name="error_email_fields">Enter recipient email, sender Gmail address, and app password.</string>
+    <string name="label_notify_email">Email Alert</string>
+    <string name="desc_notify_email">Sends match alerts to your email via the Courtchkpro server. No email password needed.</string>
+    <string name="label_recipient_email">Your Email Address</string>
+    <string name="desc_email_setup">Enter your email, tap "Email me a code", then enter the 6-digit code we send you. Alerts are sent by the Courtchkpro server — the app never sees your email password.</string>
+    <string name="label_backend_url">Courtchkpro Server Address</string>
+    <string name="placeholder_backend_url">https://courtchkpro-backend.onrender.com</string>
+    <string name="action_send_email_code">Email Me a Code</string>
+    <string name="label_email_code">6-Digit Code From Your Email</string>
+    <string name="action_confirm_email">Confirm Email</string>
+    <string name="status_email_code_sent">Code sent to %1$s — check your inbox (and spam folder).</string>
+    <string name="status_email_confirmed">Email confirmed — email alerts are on.</string>
+    <string name="status_email_failed">Email setup failed: %1$s</string>
 
     <string name="action_save_settings">Save Settings</string>
     <string name="action_search_now">Search Now</string>
@@ -65,16 +74,8 @@
     <string name="permission_banner_title">Enable Notifications</string>
     <string name="permission_banner_desc">Allow notifications so morning 6:00 AM match alerts appear immediately.</string>
     <string name="permission_banner_action">Allow</string>
-
-    <string name="sender_configured_badge">Google sender configured via Secrets</string>
-    <string name="sender_override_toggle">Use a different Gmail sender account</string>
-    <string name="sender_guide_title">Need a Google sender account?</string>
-    <string name="sender_guide_steps">1. Create a dedicated Gmail account (e.g., youralerts@gmail.com).\n2. Turn on 2-Step Verification in Google Account Security.\n3. Generate a 16-character App Password for Mail and paste it below (or in AI Studio Secrets).</string>
-    <string name="action_create_google_account">Create Google Account</string>
-    <string name="action_open_app_passwords">Get App Password</string>
     <string name="action_send_test_email">Send Test Email</string>
     <string name="action_sending_test_email">Sending…</string>
-    <string name="error_test_email_missing_fields">Enter a recipient email and valid Google sender credentials first.</string>
     <string name="status_test_email_sent">Test email sent successfully to %1$s.</string>
     <string name="status_test_email_failed">Test email failed: %1$s</string>
 
