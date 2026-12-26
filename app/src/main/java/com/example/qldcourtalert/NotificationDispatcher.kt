@@ -9,29 +9,13 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.telephony.SmsManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
-import com.example.BuildConfig
 import com.example.MainActivity
 import com.example.R
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import java.util.Properties
-import javax.mail.Authenticator
-import javax.mail.Message
-import javax.mail.PasswordAuthentication
-import javax.mail.Session
-import javax.mail.Transport
-import javax.mail.internet.InternetAddress
-import javax.mail.internet.MimeMessage
-
-data class SenderCredentials(
-    val email: String,
-    val appPassword: String,
-    val fromBuildSecrets: Boolean
-)
 
 class NotificationDispatcher(private val context: Context) {
 
@@ -41,69 +25,72 @@ class NotificationDispatcher(private val context: Context) {
         val summary = buildSummary(settings, matches)
         val smsBody = buildSmsMessage(settings, matches)
 
-        if (settings.notifyInApp) {
-            postLocalNotification(settings, matches, summary, smsBody)
+        // Automatic SMS goes only to the number the user entered in settings,
+        // and only when they turned SMS alerts on and granted SEND_SMS.
+        // If it can't send, the notification keeps the pre-filled draft action.
+        val smsSent = if (settings.notifySms) {
+            sendSmsAlert(settings.phoneNumber, smsBody)
+        } else {
+            false
         }
 
-        val sender = resolveSenderCredentials(settings)
-        if (settings.notifyEmail &&
-            settings.recipientEmail.isNotBlank() &&
-            sender != null
-        ) {
-            val matchedNames = matches.map { it.matchedQuery.ifBlank { settings.fullName } }.distinct()
-            val subjectSuffix = if (matchedNames.size == 1) {
-                matchedNames.first()
-            } else {
-                "${matchedNames.size} saved searches"
-            }
-            runCatching {
-                sendEmailViaSmtp(
-                    senderEmail = sender.email,
-                    appPassword = sender.appPassword,
-                    recipientEmail = settings.recipientEmail.trim(),
-                    subject = "QLD Court Alert: $subjectSuffix",
-                    body = summary
-                )
-            }
+        if (settings.notifyInApp) {
+            postLocalNotification(settings, matches, summary, smsBody, smsAlreadySent = smsSent)
+        }
+
+        // Email goes through the Courtchkpro backend, which holds the email
+        // API key server-side. The app stores no email password or key, and
+        // the backend only emails the address this install confirmed.
+        if (settings.notifyEmail && settings.emailConfirmed) {
+            runCatching { BackendEmailClient.sendAlert(settings, matches) }
         }
     }
 
     suspend fun sendTestEmail(settings: AppSettings): Result<String> {
-        val recipient = settings.recipientEmail.trim()
-        val sender = resolveSenderCredentials(settings)
-        if (!isLikelyValidEmail(recipient) || sender == null) {
+        if (!settings.emailConfirmed) {
             return Result.failure(
-                IllegalArgumentException("Enter a valid recipient email and Google sender account credentials.")
+                IllegalArgumentException("Confirm your email address first (enter your email, tap Send code, then enter the code).")
             )
         }
+        return BackendEmailClient.sendAlert(settings, matches = null)
+            .map { settings.recipientEmail.trim() }
+    }
+
+    /**
+     * Sends the alert by SMS from this device. Returns true only if the
+     * message was handed to SmsManager. Any problem (SMS alerts off is
+     * handled by the caller, invalid number, permission not granted, no
+     * telephony) returns false so the caller can fall back to the draft.
+     */
+    private fun sendSmsAlert(rawPhoneNumber: String, message: String): Boolean {
+        val number = normalizeAustralianMobile(rawPhoneNumber) ?: return false
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.SEND_SMS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) return false
 
         return runCatching {
-            val active = settings.activeSearches()
-            val monitoredSummary = if (active.isNotEmpty()) {
-                active.joinToString("\n") { "• ${it.fullName} (${it.location})" }
+            @Suppress("DEPRECATION")
+            val smsManager: SmsManager? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                context.getSystemService(SmsManager::class.java)
             } else {
-                "• ${settings.fullName.trim().ifBlank { "Monitored Name" }} (${settings.location.trim().ifBlank { "Queensland Courts" }})"
+                SmsManager.getDefault()
             }
-            sendEmailViaSmtp(
-                senderEmail = sender.email,
-                appPassword = sender.appPassword,
-                recipientEmail = recipient,
-                subject = "Court List Alert — Test Email",
-                body = buildString {
-                    append("Your Google sender account (${sender.email}) is connected to Court List Alert.\n\n")
-                    append("Saved Daily Searches:\n$monitoredSummary\n\n")
-                    append("Daily alerts will be delivered from this sender whenever a match is detected.")
-                }
-            )
-            recipient
-        }
+            val manager = smsManager ?: return false
+            val parts = manager.divideMessage(message)
+            if (parts.isNullOrEmpty()) return false
+            manager.sendMultipartTextMessage(number, null, parts, null, null)
+            true
+        }.getOrDefault(false)
     }
 
     private fun postLocalNotification(
         settings: AppSettings,
         matches: List<SearchMatch>,
         summary: String,
-        smsBody: String
+        smsBody: String,
+        smsAlreadySent: Boolean = false
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -141,7 +128,7 @@ class NotificationDispatcher(private val context: Context) {
             .setContentIntent(contentPendingIntent)
             .setAutoCancel(true)
 
-        if (settings.notifySms && settings.phoneNumber.isNotBlank()) {
+        if (!smsAlreadySent && settings.notifySms && settings.phoneNumber.isNotBlank()) {
             val smsIntent = buildSmsDraftIntent(settings.phoneNumber, smsBody)
             val smsPendingIntent = PendingIntent.getActivity(
                 context,
@@ -173,62 +160,9 @@ class NotificationDispatcher(private val context: Context) {
         }
     }
 
-    private suspend fun sendEmailViaSmtp(
-        senderEmail: String,
-        appPassword: String,
-        recipientEmail: String,
-        subject: String,
-        body: String
-    ) = withContext(Dispatchers.IO) {
-        val cleanSender = sanitizeHeaderValue(senderEmail)
-        val cleanRecipient = sanitizeHeaderValue(recipientEmail)
-        val cleanSubject = sanitizeHeaderValue(subject)
-        val cleanPassword = appPassword.replace(" ", "").trim()
-
-        require(isLikelyValidEmail(cleanSender)) { "Invalid sender email address." }
-        require(isLikelyValidEmail(cleanRecipient)) { "Invalid recipient email address." }
-        require(cleanPassword.isNotBlank()) { "Gmail App Password is required." }
-
-        val props = Properties().apply {
-            put("mail.smtp.auth", "true")
-            put("mail.smtp.starttls.enable", "true")
-            put("mail.smtp.starttls.required", "true")
-            put("mail.smtp.ssl.checkserveridentity", "true")
-            put("mail.smtp.ssl.protocols", "TLSv1.2 TLSv1.3")
-            put("mail.smtp.host", "smtp.gmail.com")
-            put("mail.smtp.port", "587")
-            put("mail.smtp.connectiontimeout", "15000")
-            put("mail.smtp.timeout", "15000")
-            put("mail.smtp.writetimeout", "15000")
-        }
-
-        val session = Session.getInstance(
-            props,
-            object : Authenticator() {
-                override fun getPasswordAuthentication(): PasswordAuthentication {
-                    return PasswordAuthentication(cleanSender, cleanPassword)
-                }
-            }
-        )
-
-        val message = MimeMessage(session).apply {
-            setFrom(InternetAddress(cleanSender))
-            setRecipients(Message.RecipientType.TO, InternetAddress.parse(cleanRecipient, true))
-            this.subject = cleanSubject
-            setText(body, Charsets.UTF_8.name())
-        }
-
-        Transport.send(message)
-    }
-
     companion object {
         private const val CHANNEL_ID = "qld_court_alert_matches"
         private const val NOTIFICATION_ID = 4201
-        private const val PLACEHOLDER_EMAIL = "YOUR_GMAIL_SENDER_ADDRESS"
-        private const val PLACEHOLDER_PASSWORD = "YOUR_GMAIL_APP_PASSWORD"
-
-        const val GOOGLE_SIGNUP_URL = "https://accounts.google.com/signup"
-        const val GOOGLE_APP_PASSWORDS_URL = "https://myaccount.google.com/apppasswords"
 
         internal fun sanitizeHeaderValue(raw: String): String =
             raw.replace(Regex("[\\r\\n]+"), " ").trim()
@@ -241,41 +175,6 @@ class NotificationDispatcher(private val context: Context) {
             val atIndex = trimmed.indexOf('@')
             val dotIndex = trimmed.lastIndexOf('.')
             return atIndex > 0 && dotIndex > atIndex + 1 && dotIndex < trimmed.lastIndex
-        }
-
-        fun getConfiguredBuildSecretSender(
-            secretEmail: String = BuildConfig.SMTP_SENDER_EMAIL,
-            secretPassword: String = BuildConfig.SMTP_APP_PASSWORD
-        ): SenderCredentials? {
-            val email = secretEmail.trim()
-            val password = secretPassword.replace(" ", "").trim()
-            val validEmail = email.isNotBlank() &&
-                !email.equals(PLACEHOLDER_EMAIL, ignoreCase = true) &&
-                isLikelyValidEmail(email)
-            val validPassword = password.isNotBlank() &&
-                !password.equals(PLACEHOLDER_PASSWORD, ignoreCase = true)
-            return if (validEmail && validPassword) {
-                SenderCredentials(email = email, appPassword = password, fromBuildSecrets = true)
-            } else {
-                null
-            }
-        }
-
-        fun resolveSenderCredentials(
-            settings: AppSettings,
-            secretEmail: String = BuildConfig.SMTP_SENDER_EMAIL,
-            secretPassword: String = BuildConfig.SMTP_APP_PASSWORD
-        ): SenderCredentials? {
-            val manualEmail = settings.smtpEmail.trim()
-            val manualPassword = settings.smtpPassword.replace(" ", "").trim()
-            if (isLikelyValidEmail(manualEmail) && manualPassword.isNotBlank()) {
-                return SenderCredentials(
-                    email = manualEmail,
-                    appPassword = manualPassword,
-                    fromBuildSecrets = false
-                )
-            }
-            return getConfiguredBuildSecretSender(secretEmail, secretPassword)
         }
 
         fun buildSummary(settings: AppSettings, matches: List<SearchMatch>): String = buildString {
@@ -294,6 +193,26 @@ class NotificationDispatcher(private val context: Context) {
             val firstTitle = first?.listTitle ?: "Daily Law List"
             val extra = if (matches.size > 1) " (+${matches.size - 1} more)" else ""
             return "QLD Court Alert ($loc): \"$name\" appeared in $firstTitle$extra."
+        }
+
+        /**
+         * Loose Australian mobile check. Accepts 04xx xxx xxx or
+         * +61 4xx xxx xxx (spaces, dashes and brackets ignored) and
+         * returns the normalised +61 form, or null if it doesn't look
+         * like an Australian mobile number.
+         */
+        internal fun normalizeAustralianMobile(raw: String): String? {
+            val cleaned = raw.trim().replace(Regex("[\\s\\-()]"), "")
+            val national = when {
+                cleaned.startsWith("+61") -> "0" + cleaned.removePrefix("+61")
+                cleaned.startsWith("61") && cleaned.length == 11 -> "0" + cleaned.removePrefix("61")
+                else -> cleaned
+            }
+            return if (Regex("^04\\d{8}$").matches(national)) {
+                "+61" + national.removePrefix("0")
+            } else {
+                null
+            }
         }
 
         fun buildSmsDraftIntent(phoneNumber: String, message: String): Intent {

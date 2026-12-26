@@ -58,14 +58,17 @@ data class CourtAlertUiState(
     val phoneNumber: String = "",
     val notifyEmail: Boolean = false,
     val recipientEmail: String = "",
-    val smtpEmail: String = "",
-    val smtpPassword: String = "",
+    val backendUrl: String = "",
+    val emailInstallId: String = "",
+    val emailInstallToken: String = "",
+    val emailConfirmed: Boolean = false,
+    val emailConfirmationCode: String = "",
+    val isRegisteringEmail: Boolean = false,
     val lastStatus: String = "Add one or more searches (full name and court location) to begin.",
     val lastMatches: List<SearchMatch> = emptyList(),
     val showValidationErrors: Boolean = false,
     val isScanning: Boolean = false,
     val isSendingTestEmail: Boolean = false,
-    val configuredSecretSenderEmail: String? = NotificationDispatcher.getConfiguredBuildSecretSender()?.email,
     val initialized: Boolean = false
 ) {
     val nameParts: List<String>
@@ -125,8 +128,10 @@ class CourtAlertViewModel(application: Application) : AndroidViewModel(applicati
                             phoneNumber = current.phoneNumber.ifBlank { saved.phoneNumber },
                             notifyEmail = saved.notifyEmail,
                             recipientEmail = current.recipientEmail.ifBlank { saved.recipientEmail },
-                            smtpEmail = current.smtpEmail.ifBlank { saved.smtpEmail },
-                            smtpPassword = current.smtpPassword.ifBlank { saved.smtpPassword },
+                            backendUrl = current.backendUrl.ifBlank { saved.backendUrl },
+                            emailInstallId = saved.emailInstallId,
+                            emailInstallToken = saved.emailInstallToken,
+                            emailConfirmed = saved.emailConfirmed,
                             lastStatus = saved.lastStatus,
                             lastMatches = saved.lastMatches,
                             initialized = true
@@ -235,12 +240,51 @@ class CourtAlertViewModel(application: Application) : AndroidViewModel(applicati
         _uiState.update { it.copy(recipientEmail = value) }
     }
 
-    fun onSmtpEmailChange(value: String) {
-        _uiState.update { it.copy(smtpEmail = value) }
+    fun onBackendUrlChange(value: String) {
+        _uiState.update { it.copy(backendUrl = value) }
     }
 
-    fun onSmtpPasswordChange(value: String) {
-        _uiState.update { it.copy(smtpPassword = value) }
+    fun onEmailConfirmationCodeChange(value: String) {
+        _uiState.update { it.copy(emailConfirmationCode = value.filter { c -> c.isDigit() }.take(6)) }
+    }
+
+    /** Ask the backend to email a confirmation code to the entered address. */
+    fun registerEmail(onResult: (Result<String>) -> Unit) {
+        val current = _uiState.value
+        if (current.isRegisteringEmail) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRegisteringEmail = true) }
+            val result = BackendEmailClient.register(current.backendUrl, current.recipientEmail)
+            result.onSuccess { registration ->
+                val next = _uiState.value.copy(
+                    emailInstallId = registration.installId,
+                    emailInstallToken = registration.token,
+                    emailConfirmed = false,
+                    emailConfirmationCode = ""
+                )
+                _uiState.value = next
+                repo.saveSettings(next.toAppSettings())
+            }
+            _uiState.update { it.copy(isRegisteringEmail = false) }
+            onResult(result.map { current.recipientEmail.trim() })
+        }
+    }
+
+    /** Confirm the emailed code, turning email alerts on for this install. */
+    fun confirmEmail(onResult: (Result<String>) -> Unit) {
+        val current = _uiState.value
+        if (current.isRegisteringEmail) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRegisteringEmail = true) }
+            val result = BackendEmailClient.confirm(current.toAppSettings(), current.emailConfirmationCode)
+            result.onSuccess {
+                val next = _uiState.value.copy(emailConfirmed = true, emailConfirmationCode = "")
+                _uiState.value = next
+                repo.saveSettings(next.toAppSettings())
+            }
+            _uiState.update { it.copy(isRegisteringEmail = false) }
+            onResult(result.map { current.recipientEmail.trim() })
+        }
     }
 
     fun saveSettings(onSaved: (scheduleActive: Boolean) -> Unit) {
@@ -363,8 +407,10 @@ class CourtAlertViewModel(application: Application) : AndroidViewModel(applicati
             phoneNumber = phoneNumber,
             notifyEmail = notifyEmail,
             recipientEmail = recipientEmail,
-            smtpEmail = smtpEmail,
-            smtpPassword = smtpPassword,
+            backendUrl = backendUrl,
+            emailInstallId = emailInstallId,
+            emailInstallToken = emailInstallToken,
+            emailConfirmed = emailConfirmed,
             lastStatus = lastStatus,
             lastMatches = lastMatches
         )

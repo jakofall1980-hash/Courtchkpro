@@ -28,8 +28,11 @@ data class AppSettings(
     val phoneNumber: String = "",
     val notifyEmail: Boolean = false,
     val recipientEmail: String = "",
-    val smtpEmail: String = "",
-    val smtpPassword: String = "",
+    // Backend email alerts: no email password/key is stored in the app.
+    val backendUrl: String = "",
+    val emailInstallId: String = "",
+    val emailInstallToken: String = "",
+    val emailConfirmed: Boolean = false,
     val lastStatus: String = "Add one or more searches (full name and court location) to begin.",
     val lastMatches: List<SearchMatch> = emptyList()
 ) {
@@ -65,8 +68,14 @@ class SettingsRepository(private val context: Context) {
         val PHONE_NUMBER = stringPreferencesKey("phone_number")
         val NOTIFY_EMAIL = booleanPreferencesKey("notify_email")
         val RECIPIENT_EMAIL = stringPreferencesKey("recipient_email")
-        val SMTP_EMAIL = stringPreferencesKey("smtp_email")
-        val SMTP_PASSWORD = stringPreferencesKey("smtp_password")
+        val BACKEND_URL = stringPreferencesKey("backend_url")
+        val EMAIL_INSTALL_ID = stringPreferencesKey("email_install_id")
+        val EMAIL_INSTALL_TOKEN = stringPreferencesKey("email_install_token")
+        val EMAIL_CONFIRMED = booleanPreferencesKey("email_confirmed")
+        // Legacy keys from the old in-app Gmail SMTP design. Removed on save
+        // so any previously stored app password is wiped from the device.
+        val LEGACY_SMTP_EMAIL = stringPreferencesKey("smtp_email")
+        val LEGACY_SMTP_PASSWORD = stringPreferencesKey("smtp_password")
         val LAST_STATUS = stringPreferencesKey("last_status")
         val LAST_MATCHES = stringPreferencesKey("last_matches")
     }
@@ -101,8 +110,10 @@ class SettingsRepository(private val context: Context) {
             phoneNumber = prefs[Keys.PHONE_NUMBER] ?: "",
             notifyEmail = prefs[Keys.NOTIFY_EMAIL] ?: false,
             recipientEmail = prefs[Keys.RECIPIENT_EMAIL] ?: "",
-            smtpEmail = prefs[Keys.SMTP_EMAIL] ?: "",
-            smtpPassword = prefs[Keys.SMTP_PASSWORD] ?: "",
+            backendUrl = prefs[Keys.BACKEND_URL] ?: "",
+            emailInstallId = prefs[Keys.EMAIL_INSTALL_ID] ?: "",
+            emailInstallToken = prefs[Keys.EMAIL_INSTALL_TOKEN] ?: "",
+            emailConfirmed = prefs[Keys.EMAIL_CONFIRMED] ?: false,
             lastStatus = prefs[Keys.LAST_STATUS]
                 ?: "Add one or more searches (full name and court location) to begin.",
             lastMatches = decodeMatches(prefs[Keys.LAST_MATCHES].orEmpty())
@@ -120,8 +131,12 @@ class SettingsRepository(private val context: Context) {
             prefs[Keys.PHONE_NUMBER] = settings.phoneNumber.trim()
             prefs[Keys.NOTIFY_EMAIL] = settings.notifyEmail
             prefs[Keys.RECIPIENT_EMAIL] = settings.recipientEmail.trim()
-            prefs[Keys.SMTP_EMAIL] = settings.smtpEmail.trim()
-            prefs[Keys.SMTP_PASSWORD] = settings.smtpPassword
+            prefs[Keys.BACKEND_URL] = settings.backendUrl.trim().trimEnd('/')
+            prefs[Keys.EMAIL_INSTALL_ID] = settings.emailInstallId
+            prefs[Keys.EMAIL_INSTALL_TOKEN] = settings.emailInstallToken
+            prefs[Keys.EMAIL_CONFIRMED] = settings.emailConfirmed
+            prefs.remove(Keys.LEGACY_SMTP_EMAIL)
+            prefs.remove(Keys.LEGACY_SMTP_PASSWORD)
         }
     }
 
