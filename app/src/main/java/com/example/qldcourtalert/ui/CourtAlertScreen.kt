@@ -811,17 +811,6 @@ private fun AlertChannelsSection(
                             .fillMaxWidth()
                             .testTag("recipient_email_input")
                     )
-                    OutlinedTextField(
-                        value = state.backendUrl,
-                        onValueChange = onBackendUrlChange,
-                        label = { Text(stringResource(R.string.label_backend_url)) },
-                        placeholder = { Text(stringResource(R.string.placeholder_backend_url)) },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("backend_url_input")
-                    )
                     if (state.emailConfirmed) {
                         Text(
                             text = stringResource(R.string.status_email_confirmed),
