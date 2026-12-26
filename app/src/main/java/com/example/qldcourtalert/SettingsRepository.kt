@@ -11,6 +11,9 @@ import java.util.UUID
 
 private val Context.dataStore by preferencesDataStore(name = "qld_court_settings")
 
+/** Built-in Courtchkpro backend; users never need to type a server address. */
+const val DEFAULT_BACKEND_URL = "https://courtchkpro-backend.onrender.com"
+
 data class SavedSearch(
     val id: String = UUID.randomUUID().toString(),
     val fullName: String,
@@ -29,7 +32,7 @@ data class AppSettings(
     val notifyEmail: Boolean = false,
     val recipientEmail: String = "",
     // Backend email alerts: no email password/key is stored in the app.
-    val backendUrl: String = "",
+    val backendUrl: String = DEFAULT_BACKEND_URL,
     val emailInstallId: String = "",
     val emailInstallToken: String = "",
     val emailConfirmed: Boolean = false,
@@ -110,7 +113,8 @@ class SettingsRepository(private val context: Context) {
             phoneNumber = prefs[Keys.PHONE_NUMBER] ?: "",
             notifyEmail = prefs[Keys.NOTIFY_EMAIL] ?: false,
             recipientEmail = prefs[Keys.RECIPIENT_EMAIL] ?: "",
-            backendUrl = prefs[Keys.BACKEND_URL] ?: "",
+            backendUrl = prefs[Keys.BACKEND_URL]?.ifBlank { DEFAULT_BACKEND_URL }
+                ?: DEFAULT_BACKEND_URL,
             emailInstallId = prefs[Keys.EMAIL_INSTALL_ID] ?: "",
             emailInstallToken = prefs[Keys.EMAIL_INSTALL_TOKEN] ?: "",
             emailConfirmed = prefs[Keys.EMAIL_CONFIRMED] ?: false,

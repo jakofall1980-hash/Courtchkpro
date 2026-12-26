@@ -58,7 +58,7 @@ data class CourtAlertUiState(
     val phoneNumber: String = "",
     val notifyEmail: Boolean = false,
     val recipientEmail: String = "",
-    val backendUrl: String = "",
+    val backendUrl: String = DEFAULT_BACKEND_URL,
     val emailInstallId: String = "",
     val emailInstallToken: String = "",
     val emailConfirmed: Boolean = false,
