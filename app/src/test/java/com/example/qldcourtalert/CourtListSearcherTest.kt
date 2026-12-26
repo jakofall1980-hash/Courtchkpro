@@ -21,6 +21,23 @@ class CourtListSearcherTest {
     }
 
     @Test
+    fun `daily law lists use apex host with www fallback`() {
+        assertEquals(
+            "https://courts.qld.gov.au/daily-law-lists/daily-law-lists",
+            CourtListSearcher.DAILY_LAW_LISTS_URL
+        )
+        assertEquals(
+            "https://www.courts.qld.gov.au/daily-law-lists/daily-law-lists",
+            CourtListSearcher.alternateCourtsUrl(CourtListSearcher.DAILY_LAW_LISTS_URL)
+        )
+        assertEquals(
+            "https://courts.qld.gov.au/list.pdf",
+            CourtListSearcher.alternateCourtsUrl("https://www.courts.qld.gov.au/list.pdf")
+        )
+        assertNull(CourtListSearcher.alternateCourtsUrl("https://example.com/list.pdf"))
+    }
+
+    @Test
     fun `findMatchInText handles standard and inverted court docket names`() {
         val sampleDocket = """
             09:00 AM | Court 4 | SMITH, Jane Marie | Mention

@@ -15,6 +15,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.jsoup.Jsoup
 import java.io.ByteArrayInputStream
+import java.net.UnknownHostException
 import java.util.concurrent.TimeUnit
 
 data class SearchMatch(
@@ -139,21 +140,11 @@ class CourtListSearcher(private val context: Context) {
         }
 
     private fun fetchLawListLinks(): List<Pair<String, String>> {
-        val request = Request.Builder()
-            .url(DAILY_LAW_LISTS_URL)
-            .header("User-Agent", USER_AGENT)
-            .build()
-
-        val html = client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw IllegalStateException("Unable to load QLD Daily Law Lists (HTTP ${response.code}).")
-            }
-            response.body?.string().orEmpty()
-        }
+        val (html, baseUrl) = fetchIndexHtml()
 
         if (html.isBlank()) return emptyList()
 
-        val doc = Jsoup.parse(html, DAILY_LAW_LISTS_URL)
+        val doc = Jsoup.parse(html, baseUrl)
         val seenUrls = LinkedHashSet<String>()
         val results = mutableListOf<Pair<String, String>>()
 
@@ -193,7 +184,48 @@ class CourtListSearcher(private val context: Context) {
         return results
     }
 
+    /**
+     * Some networks resolve courts.qld.gov.au but not www.courts.qld.gov.au
+     * (and vice versa), so try the apex host first, then fall back to www.
+     */
+    private fun fetchIndexHtml(): Pair<String, String> {
+        var lastDnsError: UnknownHostException? = null
+        for (url in listOf(DAILY_LAW_LISTS_URL, DAILY_LAW_LISTS_FALLBACK_URL)) {
+            try {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", USER_AGENT)
+                    .build()
+                val html = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException(
+                            "Unable to load QLD Daily Law Lists (HTTP ${response.code})."
+                        )
+                    }
+                    response.body?.string().orEmpty()
+                }
+                return html to url
+            } catch (e: UnknownHostException) {
+                lastDnsError = e
+            }
+        }
+        throw IllegalStateException(
+            "Couldn't reach the Queensland courts website. " +
+                "Check your internet connection and try again.",
+            lastDnsError
+        )
+    }
+
     private fun downloadAndExtractListText(url: String): FetchedList? {
+        return try {
+            downloadAndExtractListTextOnce(url)
+        } catch (e: UnknownHostException) {
+            val alternate = alternateCourtsUrl(url) ?: throw e
+            downloadAndExtractListTextOnce(alternate)
+        }
+    }
+
+    private fun downloadAndExtractListTextOnce(url: String): FetchedList? {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", USER_AGENT)
@@ -242,9 +274,24 @@ class CourtListSearcher(private val context: Context) {
     }
 
     companion object {
-        const val DAILY_LAW_LISTS_URL = "https://www.courts.qld.gov.au/daily-law-lists/daily-law-lists"
+        // Apex host first: it resolves on networks where www does not
+        // (Chrome loads courts.qld.gov.au fine on the reporter's phone).
+        const val DAILY_LAW_LISTS_URL = "https://courts.qld.gov.au/daily-law-lists/daily-law-lists"
+        const val DAILY_LAW_LISTS_FALLBACK_URL =
+            "https://www.courts.qld.gov.au/daily-law-lists/daily-law-lists"
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36"
+
+        /** Swaps courts.qld.gov.au <-> www.courts.qld.gov.au, else null. */
+        internal fun alternateCourtsUrl(url: String): String? = when {
+            url.startsWith("https://www.courts.qld.gov.au/") ->
+                "https://courts.qld.gov.au/" +
+                    url.removePrefix("https://www.courts.qld.gov.au/")
+            url.startsWith("https://courts.qld.gov.au/") ->
+                "https://www.courts.qld.gov.au/" +
+                    url.removePrefix("https://courts.qld.gov.au/")
+            else -> null
+        }
 
         internal fun matchesLocationFilter(label: String, url: String, location: String): Boolean {
             val loc = location.trim().lowercase()

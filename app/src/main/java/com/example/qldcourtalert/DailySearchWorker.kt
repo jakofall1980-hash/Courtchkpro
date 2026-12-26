@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.first
+import java.net.UnknownHostException
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -64,7 +65,13 @@ class DailySearchWorker(
             }
             Result.success()
         } catch (e: Exception) {
-            repo.updateLastStatus("Error during search: ${e.localizedMessage ?: "Network error"}")
+            val message = if (e is UnknownHostException) {
+                "Couldn't reach the Queensland courts website. " +
+                    "Check your internet connection and try again."
+            } else {
+                e.localizedMessage ?: "Network error"
+            }
+            repo.updateLastStatus("Error during search: $message")
             Result.retry()
         }
     }
