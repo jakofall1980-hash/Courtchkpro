@@ -44,4 +44,7 @@ The workflow lives at [`.github/workflows/android-debug-apk.yml`](.github/workfl
 
 ## Secrets
 
-Keep real keys out of this repo. `.env.example` should only ever contain placeholders (e.g. `GEMINI_API_KEY=your-key-here`); real values belong in GitHub Actions secrets or your local, gitignored `.env` file.
+This app contains no secrets: no API keys and no email password. Email
+alerts are sent by the Courtchkpro backend, which holds its email API key
+in server environment variables. Keep real keys out of this repo and out
+of the APK — anything embedded in an APK can be extracted.
