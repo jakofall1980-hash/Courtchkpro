@@ -889,7 +889,7 @@ private fun AlertChannelsSection(
     }
 }
 
-private const val MESSENGER_PAGE_URL = "https://m.me/1567876466405609"
+private const val MESSENGER_PAGE_URL = "https://m.me/1525533753977008"
 
 @Composable
 private fun MessengerAlertsSection() {
