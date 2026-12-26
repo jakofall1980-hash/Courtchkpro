@@ -47,35 +47,13 @@ class CourtListSearcherTest {
     }
 
     @Test
-    fun `NotificationDispatcher rejects placeholders and falls back to build secrets`() {
-        assertNull(
-            NotificationDispatcher.getConfiguredBuildSecretSender(
-                secretEmail = "YOUR_GMAIL_SENDER_ADDRESS",
-                secretPassword = "YOUR_GMAIL_APP_PASSWORD"
-            )
+    fun `BackendEmailClient only accepts https backend addresses`() {
+        assertEquals(
+            "https://courtchkpro-backend.onrender.com",
+            BackendEmailClient.normalizeBackendUrl(" https://courtchkpro-backend.onrender.com/ ")
         )
-
-        val secretSender = NotificationDispatcher.resolveSenderCredentials(
-            settings = AppSettings(),
-            secretEmail = "alerts.sender@gmail.com",
-            secretPassword = "abcd efgh ijkl mnop"
-        )
-        assertNotNull(secretSender)
-        assertTrue(secretSender!!.fromBuildSecrets)
-        assertEquals("alerts.sender@gmail.com", secretSender.email)
-        assertEquals("abcdefghijklmnop", secretSender.appPassword)
-
-        val overrideSender = NotificationDispatcher.resolveSenderCredentials(
-            settings = AppSettings(
-                smtpEmail = "custom@gmail.com",
-                smtpPassword = "zyxw vuts rqpo nmlk"
-            ),
-            secretEmail = "alerts.sender@gmail.com",
-            secretPassword = "abcd efgh ijkl mnop"
-        )
-        assertNotNull(overrideSender)
-        assertFalse(overrideSender!!.fromBuildSecrets)
-        assertEquals("custom@gmail.com", overrideSender.email)
+        assertNull(BackendEmailClient.normalizeBackendUrl("http://insecure.example.com"))
+        assertNull(BackendEmailClient.normalizeBackendUrl(""))
     }
 
     @Test
@@ -84,6 +62,16 @@ class CourtListSearcherTest {
         assertTrue(NotificationDispatcher.isLikelyValidEmail("alerts@gmail.com"))
         assertFalse(NotificationDispatcher.isLikelyValidEmail("bad\nemail@gmail.com"))
         assertFalse(NotificationDispatcher.isLikelyValidEmail("not-an-email"))
+    }
+
+    @Test
+    fun `normalizeAustralianMobile accepts local and international mobiles only`() {
+        assertEquals("+61412345678", NotificationDispatcher.normalizeAustralianMobile("0412 345 678"))
+        assertEquals("+61412345678", NotificationDispatcher.normalizeAustralianMobile("+61 412 345 678"))
+        assertEquals("+61412345678", NotificationDispatcher.normalizeAustralianMobile("61412345678"))
+        assertEquals(null, NotificationDispatcher.normalizeAustralianMobile("07 3456 7890"))
+        assertEquals(null, NotificationDispatcher.normalizeAustralianMobile("0412 345"))
+        assertEquals(null, NotificationDispatcher.normalizeAustralianMobile(""))
     }
 
     @Test

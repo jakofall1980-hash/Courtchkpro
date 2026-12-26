@@ -74,10 +74,9 @@ class CourtAlertScreenRobolectricTest {
 
         composeRule.onNodeWithTag("notify_email_checkbox").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("google_sender_guide_card").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("recipient_email_input").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("smtp_email_input").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("smtp_password_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("backend_url_input").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("send_email_code_button").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("send_test_email_button").performScrollTo().assertIsDisplayed()
     }
 
