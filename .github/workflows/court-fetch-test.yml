@@ -1,0 +1,11 @@
+name: Court list fetch test
+on:
+  workflow_dispatch:
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch courts index
+        run: |
+          curl -s -o index.html -w "index_http=%{http_code} size=%{size_download}\n" -A "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Mobile Safari/537.36" "https://courts.qld.gov.au/daily-law-lists/daily-law-lists"
+          grep -oiE 'href="[^"]+\.pdf[^"]*"' index.html | head -5 || true
