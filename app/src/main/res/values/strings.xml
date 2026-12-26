@@ -50,6 +50,11 @@
     <string name="status_email_code_sent">Code sent to %1$s — check your inbox (and spam folder).</string>
     <string name="status_email_confirmed">Email confirmed — email alerts are on.</string>
     <string name="status_email_failed">Email setup failed: %1$s</string>
+    <string name="label_messenger_alerts">Messenger Alerts</string>
+    <string name="desc_messenger_alerts">Opt in on Messenger and Courtchkpro will message you if your registered name appears on a Queensland court list. You can stop any time by replying STOP.</string>
+    <string name="action_messenger_opt_in">Messenger Alerts — Opt In</string>
+    <string name="action_share_messenger">Share Courtchkpro on Messenger</string>
+    <string name="share_messenger_text">Never miss a Queensland court date — Courtchkpro checks the daily court lists for your name and alerts you. Opt in on Messenger: https://m.me/1567876466405609</string>
 
     <string name="action_save_settings">Save Settings</string>
     <string name="action_search_now">Search Now</string>
