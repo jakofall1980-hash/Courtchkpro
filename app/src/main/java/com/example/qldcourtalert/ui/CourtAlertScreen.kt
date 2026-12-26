@@ -44,7 +44,6 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -81,8 +80,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -122,6 +119,15 @@ fun CourtAlertScreen(
         hasNotificationPermission = granted
     }
 
+    var hasSmsPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.SEND_SMS
+            ) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+
     val statusCopiedText = stringResource(R.string.status_copied)
     val statusNoBrowserText = stringResource(R.string.status_no_browser_app)
     val statusNoSmsText = stringResource(R.string.status_no_sms_app)
@@ -137,6 +143,24 @@ fun CourtAlertScreen(
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(msg)
+        }
+    }
+
+    val smsPermissionGrantedText = stringResource(R.string.status_sms_permission_granted)
+    val smsPermissionDeniedText = stringResource(R.string.status_sms_permission_denied)
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasSmsPermission = granted
+        showMessage(if (granted) smsPermissionGrantedText else smsPermissionDeniedText)
+    }
+    val requestSmsPermission: () -> Unit = {
+        smsPermissionLauncher.launch(Manifest.permission.SEND_SMS)
+    }
+    val onNotifySmsChangeWithPermission: (Boolean) -> Unit = { checked ->
+        viewModel.onNotifySmsChange(checked)
+        if (checked && !hasSmsPermission) {
+            requestSmsPermission()
         }
     }
 
@@ -178,9 +202,31 @@ fun CourtAlertScreen(
                 showMessage(
                     String.format(
                         statusTestEmailFailedTemplate,
-                        error.localizedMessage ?: "Check sender email and App Password."
+                        error.localizedMessage ?: "Check your email address and backend address."
                     )
                 )
+            }
+        }
+    }
+
+    val statusEmailCodeSentTemplate = stringResource(R.string.status_email_code_sent)
+    val statusEmailConfirmedText = stringResource(R.string.status_email_confirmed)
+    val statusEmailFailedTemplate = stringResource(R.string.status_email_failed)
+    val registerEmail: () -> Unit = {
+        viewModel.registerEmail { result ->
+            result.onSuccess { recipient ->
+                showMessage(String.format(statusEmailCodeSentTemplate, recipient))
+            }.onFailure { error ->
+                showMessage(String.format(statusEmailFailedTemplate, error.localizedMessage ?: "Try again."))
+            }
+        }
+    }
+    val confirmEmail: () -> Unit = {
+        viewModel.confirmEmail { result ->
+            result.onSuccess {
+                showMessage(statusEmailConfirmedText)
+            }.onFailure { error ->
+                showMessage(String.format(statusEmailFailedTemplate, error.localizedMessage ?: "Try again."))
             }
         }
     }
@@ -256,13 +302,16 @@ fun CourtAlertScreen(
                         AlertChannelsSection(
                             state = state,
                             onNotifyInAppChange = viewModel::onNotifyInAppChange,
-                            onNotifySmsChange = viewModel::onNotifySmsChange,
+                            onNotifySmsChange = onNotifySmsChangeWithPermission,
+                            smsPermissionGranted = hasSmsPermission,
+                            onRequestSmsPermission = requestSmsPermission,
                             onPhoneNumberChange = viewModel::onPhoneNumberChange,
                             onNotifyEmailChange = viewModel::onNotifyEmailChange,
                             onRecipientEmailChange = viewModel::onRecipientEmailChange,
-                            onSmtpEmailChange = viewModel::onSmtpEmailChange,
-                            onSmtpPasswordChange = viewModel::onSmtpPasswordChange,
-                            onOpenUrl = openUrl,
+                            onBackendUrlChange = viewModel::onBackendUrlChange,
+                            onEmailConfirmationCodeChange = viewModel::onEmailConfirmationCodeChange,
+                            onRegisterEmail = registerEmail,
+                            onConfirmEmail = confirmEmail,
                             onSendTestEmail = sendTestEmail
                         )
 
@@ -347,13 +396,16 @@ fun CourtAlertScreen(
                         AlertChannelsSection(
                             state = state,
                             onNotifyInAppChange = viewModel::onNotifyInAppChange,
-                            onNotifySmsChange = viewModel::onNotifySmsChange,
+                            onNotifySmsChange = onNotifySmsChangeWithPermission,
+                            smsPermissionGranted = hasSmsPermission,
+                            onRequestSmsPermission = requestSmsPermission,
                             onPhoneNumberChange = viewModel::onPhoneNumberChange,
                             onNotifyEmailChange = viewModel::onNotifyEmailChange,
                             onRecipientEmailChange = viewModel::onRecipientEmailChange,
-                            onSmtpEmailChange = viewModel::onSmtpEmailChange,
-                            onSmtpPasswordChange = viewModel::onSmtpPasswordChange,
-                            onOpenUrl = openUrl,
+                            onBackendUrlChange = viewModel::onBackendUrlChange,
+                            onEmailConfirmationCodeChange = viewModel::onEmailConfirmationCodeChange,
+                            onRegisterEmail = registerEmail,
+                            onConfirmEmail = confirmEmail,
                             onSendTestEmail = sendTestEmail
                         )
 
@@ -588,18 +640,17 @@ private fun AlertChannelsSection(
     state: CourtAlertUiState,
     onNotifyInAppChange: (Boolean) -> Unit,
     onNotifySmsChange: (Boolean) -> Unit,
+    smsPermissionGranted: Boolean,
+    onRequestSmsPermission: () -> Unit,
     onPhoneNumberChange: (String) -> Unit,
     onNotifyEmailChange: (Boolean) -> Unit,
     onRecipientEmailChange: (String) -> Unit,
-    onSmtpEmailChange: (String) -> Unit,
-    onSmtpPasswordChange: (String) -> Unit,
-    onOpenUrl: (String) -> Unit,
+    onBackendUrlChange: (String) -> Unit,
+    onEmailConfirmationCodeChange: (String) -> Unit,
+    onRegisterEmail: () -> Unit,
+    onConfirmEmail: () -> Unit,
     onSendTestEmail: () -> Unit
 ) {
-    var passwordVisible by remember { mutableStateOf(false) }
-    var useCustomSender by remember(state.configuredSecretSenderEmail) {
-        mutableStateOf(state.configuredSecretSenderEmail == null)
-    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -680,18 +731,33 @@ private fun AlertChannelsSection(
             }
 
             AnimatedVisibility(visible = state.notifySms) {
-                OutlinedTextField(
-                    value = state.phoneNumber,
-                    onValueChange = onPhoneNumberChange,
-                    label = { Text(stringResource(R.string.label_phone_number)) },
-                    placeholder = { Text(stringResource(R.string.placeholder_phone_number)) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .testTag("phone_number_input")
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = state.phoneNumber,
+                        onValueChange = onPhoneNumberChange,
+                        label = { Text(stringResource(R.string.label_phone_number)) },
+                        placeholder = { Text(stringResource(R.string.placeholder_phone_number)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                            .testTag("phone_number_input")
+                    )
+                    if (!smsPermissionGranted) {
+                        Text(
+                            text = stringResource(R.string.desc_sms_permission_needed),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(
+                            onClick = onRequestSmsPermission,
+                            modifier = Modifier.testTag("allow_sms_button")
+                        ) {
+                            Text(stringResource(R.string.action_allow_sms))
+                        }
+                    }
+                }
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -730,11 +796,11 @@ private fun AlertChannelsSection(
                     modifier = Modifier.padding(top = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GoogleSenderSetupCard(
-                        configuredSecretSenderEmail = state.configuredSecretSenderEmail,
-                        onOpenUrl = onOpenUrl
+                    Text(
+                        text = stringResource(R.string.desc_email_setup),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-
                     OutlinedTextField(
                         value = state.recipientEmail,
                         onValueChange = onRecipientEmailChange,
@@ -745,68 +811,53 @@ private fun AlertChannelsSection(
                             .fillMaxWidth()
                             .testTag("recipient_email_input")
                     )
-
-                    if (state.configuredSecretSenderEmail != null) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    OutlinedTextField(
+                        value = state.backendUrl,
+                        onValueChange = onBackendUrlChange,
+                        label = { Text(stringResource(R.string.label_backend_url)) },
+                        placeholder = { Text(stringResource(R.string.placeholder_backend_url)) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("backend_url_input")
+                    )
+                    if (state.emailConfirmed) {
+                        Text(
+                            text = stringResource(R.string.status_email_confirmed),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        OutlinedButton(
+                            onClick = onRegisterEmail,
+                            enabled = !state.isRegisteringEmail,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("send_email_code_button")
                         ) {
-                            Checkbox(
-                                checked = useCustomSender,
-                                onCheckedChange = { useCustomSender = it },
-                                modifier = Modifier.testTag("override_sender_checkbox")
-                            )
-                            Text(
-                                text = stringResource(R.string.sender_override_toggle),
-                                style = MaterialTheme.typography.bodyMedium
-                            )
+                            Text(stringResource(R.string.action_send_email_code))
                         }
-                    }
-
-                    AnimatedVisibility(visible = useCustomSender) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (state.emailInstallId.isNotBlank()) {
                             OutlinedTextField(
-                                value = state.smtpEmail,
-                                onValueChange = onSmtpEmailChange,
-                                label = { Text(stringResource(R.string.label_smtp_email)) },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                value = state.emailConfirmationCode,
+                                onValueChange = onEmailConfirmationCodeChange,
+                                label = { Text(stringResource(R.string.label_email_code)) },
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                 singleLine = true,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("smtp_email_input")
+                                    .testTag("email_code_input")
                             )
-                            OutlinedTextField(
-                                value = state.smtpPassword,
-                                onValueChange = onSmtpPasswordChange,
-                                label = { Text(stringResource(R.string.label_smtp_password)) },
-                                visualTransformation = if (passwordVisible) {
-                                    VisualTransformation.None
-                                } else {
-                                    PasswordVisualTransformation()
-                                },
-                                trailingIcon = {
-                                    IconButton(
-                                        onClick = { passwordVisible = !passwordVisible },
-                                        modifier = Modifier.testTag("toggle_smtp_password_button")
-                                    ) {
-                                        Icon(
-                                            imageVector = if (passwordVisible) {
-                                                Icons.Rounded.VisibilityOff
-                                            } else {
-                                                Icons.Rounded.Visibility
-                                            },
-                                            contentDescription = stringResource(R.string.cd_toggle_password),
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                singleLine = true,
+                            Button(
+                                onClick = onConfirmEmail,
+                                enabled = !state.isRegisteringEmail && state.emailConfirmationCode.length == 6,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .testTag("smtp_password_input")
-                            )
+                                    .testTag("confirm_email_button")
+                            ) {
+                                Text(stringResource(R.string.action_confirm_email))
+                            }
                         }
                     }
 
